@@ -1,6 +1,6 @@
 ---
 name: khadas-vim-5-npu
-description: Run or troubleshoot VIM 5 NPU inference, USB camera detection, and local microphone transcription using bundled YOLOv8n, Whisper, or AML ASR runtimes. Includes Picoclaw voice backend configuration, PDM/analog capture, and AMLNNLite Python environment checks.
+description: Run or troubleshoot VIM 5 NPU object detection with YOLOv8n, image OCR with PP-OCRv4, and microphone transcription with Whisper or AML ASR. Includes USB camera, Picoclaw voice, PDM/analog capture, and Python runtime checks.
 ---
 
 # VIM 5 NPU
@@ -15,6 +15,7 @@ Naming rule:
 
 Supported initial target:
 - YOLOv8n ADLA still-image inference with `scripts/vim-5_yolov8n_image.py`
+- Chinese and English still-image OCR with bundled PP-OCRv4 ADLA models
 - YOLOv8n ADLA USB camera inference with `scripts/vim-5_yolov8n_usb_camera.py`
 - YOLOv8n ADLA USB camera input with VIM 5 expansion-board SPI LCD summaries using `scripts/vim-5_yolov8n_usb_camera_spi_lcd.py`
 - Whisper ADLA file transcription and endpointed real-time microphone transcription with `scripts/vim-5_whisper.py`
@@ -25,7 +26,7 @@ Supported initial target:
 - Conda Python environment setup and runtime checks for `amlnnlite`, `cv2`, `numpy`, `transformers`, `librosa`, `.adla` model files, bundled scripts and assets, `/dev/video*`, and `arecord`
 - ADLA device visibility checks for `/dev/adla*` and `/sys/class/adla/adla*`
 
-The required YOLOv8n/Whisper models and AML ASR model parts/runtime libraries are bundled under `assets/`. Do not hard-code external source paths such as `~/whisper` or `~/aml-asr` for runtime commands. Treat external examples only as references for code logic. C++ Whisper and AML ASR do not require the Python environment below; use it for Python inference scripts.
+The required YOLOv8n, PP-OCRv4, and Whisper models and AML ASR model parts/runtime libraries are bundled under `assets/`. Do not hard-code external source paths such as `~/whisper` or `~/aml-asr` for runtime commands. Treat external examples only as references for code logic. C++ Whisper and AML ASR do not require the Python environment below; use it for Python inference scripts.
 
 ## Default paths
 
@@ -83,6 +84,8 @@ conda run -n amlnnlite_py310 python ...
 If `conda` is not on the non-interactive PATH, use the executable discovered by `scripts/vim-5_npu_status.py status`. The bundled helper auto-detects common miniforge, miniconda, and anaconda locations; pass `--conda /path/to/conda` to override it.
 
 ## Runtime dependency checks
+
+For OCR, follow [PP-OCRv4 image OCR](references/vim-5-npu-ocr.md) for the separate AMLNN environment, the OCR status check, and image inference.
 
 Before running NPU inference:
 1. Check that conda exists and that the `amlnnlite_py310` environment can run Python.

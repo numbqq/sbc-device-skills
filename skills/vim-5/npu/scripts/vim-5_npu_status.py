@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect VIM 5 NPU skill readiness and print YOLOv8n or Whisper commands."""
+"""Inspect VIM 5 NPU skill readiness and print inference commands."""
 
 from __future__ import annotations
 
@@ -31,6 +31,15 @@ CORE_MODULE = SCRIPT_DIR / "vim_5_yolov8n_core.py"
 VIDEO_MODULE = SCRIPT_DIR / "vim_5_yolov8n_video.py"
 SPI_LCD_MODULE = SCRIPT_DIR / "vim_5_yolov8n_spi_lcd.py"
 IMAGE_SCRIPT = SCRIPT_DIR / "vim-5_yolov8n_image.py"
+OCR_SCRIPT = SCRIPT_DIR / "vim-5_ocr_image.py"
+OCR_ROOT = ASSET_ROOT / "ppocr"
+OCR_ASSETS = (
+    ("ocr_script", OCR_SCRIPT),
+    ("ocr_pipeline", SCRIPT_DIR / "vim_5_ppocr.py"),
+    ("bundled_ocr_detector", OCR_ROOT / "model" / "ppocr_det_static_w8a8.adla"),
+    ("bundled_ocr_recognizer", OCR_ROOT / "model" / "ppocr_rec_static_w8a16.adla"),
+    ("bundled_ocr_dictionary", OCR_ROOT / "ppocr_keys_v1.txt"),
+)
 USB_CAMERA_SCRIPT = SCRIPT_DIR / "vim-5_yolov8n_usb_camera.py"
 USB_CAMERA_SPI_LCD_SCRIPT = SCRIPT_DIR / "vim-5_yolov8n_usb_camera_spi_lcd.py"
 WHISPER_SCRIPT = SCRIPT_DIR / "vim-5_whisper.py"
@@ -485,6 +494,20 @@ def print_path_checks() -> None:
     ]
     for check in checks:
         print(f"{check.name}={'ready' if check.ready else 'missing'}:{check.path}")
+    for name, path in OCR_ASSETS:
+        print(f"{name}={'ready' if path.is_file() else 'missing'}:{path}")
+
+
+def print_ocr_status(args: argparse.Namespace, adla_nodes: list[str]) -> None:
+    python = [str(args.ocr_python)] if args.ocr_python else target_python_args(args)
+    ok, output = run_check(
+        python + ["-c", "import cv2, numpy, pyclipper; from amlnn.api import AMLNN"],
+        timeout=30.0,
+    )
+    print("ocr_python_dependencies=" + ("present" if ok else f"missing:{compact_output(output)}"))
+    device_ready = any(os.access(node, os.R_OK | os.W_OK) for node in adla_nodes)
+    assets_ready = all(path.is_file() for _, path in OCR_ASSETS)
+    print(f"ocr_image_ready={'yes' if ok and device_ready and assets_ready else 'no'}")
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -539,6 +562,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     adla_sysfs = adla_sysfs_devices()
     print("video_devices=" + (" ".join(devices) if devices else "none"))
     print("adla_device_nodes=" + (" ".join(adla_nodes) if adla_nodes else "none"))
+    print_ocr_status(args, adla_nodes)
     print("adla_sysfs_devices=" + (" ".join(adla_sysfs) if adla_sysfs else "none"))
     spi_lcd_helpers = spi_lcd_helper_candidates()
     spi_lcd_helper = ready_path(spi_lcd_helpers)
@@ -801,6 +825,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_image_args(status)
     add_spi_lcd_args(status)
     add_whisper_asset_args(status)
+    status.add_argument("--ocr-python", type=Path, help="Python executable in the separate AMLNN OCR environment")
     status.set_defaults(func=cmd_status)
 
     setup = subparsers.add_parser("setup-commands", help="print conda setup commands for the VIM 5 NPU Python environment")
