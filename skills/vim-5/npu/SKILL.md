@@ -56,9 +56,12 @@ assets/aml-asr/model/PARTS_SHA256SUMS.txt
 assets/aml-asr/model/MODEL_SHA256SUMS.txt
 ```
 
-The files below `assets/whisper/` form a self-contained runtime for Picoclaw's
-`local_voice` channel. Use the installed skill directory as the process working
-directory; do not point runtime configuration at a Whisper source checkout.
+The files below `assets/whisper/` provide the bundled C++ executable and models
+for file transcription and Picoclaw's `local_voice` channel. Run the executable
+from the installed `assets/whisper/` directory. It needs a compatible
+`libnnsdk.so`, access to `/dev/adla0`, and `libopencc.so.1.1`. See
+`references/vim-5-npu-whisper.md` for installation, SDK compatibility, and WAV
+verification.
 
 Generated inference commands use the bundled scripts and bundled assets by default. Override asset paths only when the user explicitly wants to run a different model, tokenizer, image set, or audio file.
 
@@ -163,7 +166,12 @@ The SPI LCD path assumes the VIM 5 expansion-board display is exposed as `/dev/s
 
 ## Whisper file transcription
 
-Use a local audio file; `librosa` converts it to mono 16 kHz before inference:
+For a mono 16 kHz PCM WAV, the bundled `whisper_demo` supports `--audio-file`
+without a Python environment. Follow the C++ WAV verification command in
+`references/vim-5-npu-whisper.md`.
+
+The Python script uses `librosa` to convert local audio to mono 16 kHz before
+inference.
 
 ```bash
 conda run -n amlnnlite_py310 python scripts/vim-5_whisper.py \

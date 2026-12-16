@@ -280,6 +280,30 @@ Preview source and target paths without copying or assembling files:
 ./scripts/install.sh --tool all --dry-run
 ```
 
+### VIM 5 runtime dependencies
+
+Install host dependencies on the VIM 5 that runs the skill. The skill installer
+copies the bundled assets and prepares the AML ASR model.
+
+On Ubuntu or Debian images that provide `libopencc1.1`, install the ALSA tools
+for microphone capture and the OpenCC library and dictionaries for Whisper.
+
+```bash
+sudo apt-get install alsa-utils libopencc1.1 libopencc-data
+```
+
+- Live GPIO mapping, PWM, and `gpio aread` require the Khadas WiringPi build
+  that supports VIM 5. On images that provide this build as a package, run
+  `sudo apt-get install wiringpi` and verify it with `gpio readall`.
+- The bundled Whisper `assets/whisper/bin/whisper_demo` needs access to
+  `/dev/adla0`, a compatible `libnnsdk.so`, and `libopencc.so.1.1` even for
+  English audio. Check library resolution and verify NPU
+  inference with a local WAV using the [Whisper setup and compatibility notes](skills/vim-5/npu/references/vim-5-npu-whisper.md#c-runtime-dependencies).
+- The Python Whisper script uses Python 3.10, the Amlogic ARM64 AMLNNLite
+  wheel, `numpy`, `librosa`, and `transformers` in the same environment. The
+  bundled `whisper_demo` can transcribe WAV files without Python. See the
+  [Python setup](skills/vim-5/npu/references/vim-5-npu-whisper.md#python-runtime-dependencies).
+
 ### Supported Targets
 
 | Tool / Agent | Default install directory | Override environment variable | Conversion |

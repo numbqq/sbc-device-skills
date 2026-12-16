@@ -3,7 +3,7 @@
 ## Target and bundled files
 
 - Board: Khadas VIM 5 (A311Y3)
-- Runtime: Amlogic AMLNNLite in conda environment `amlnnlite_py310`
+- Runtime: bundled ARM64 `whisper_demo` or Amlogic AMLNNLite in a Python 3.10 environment
 - NPU model format: ADLA, quantized `w8a16`
 - Whisper feature rate: mono 16 kHz; the script resamples file and microphone input
 - Decoder limit: 48 token positions per inference segment
@@ -26,14 +26,33 @@ The ARM64 `whisper_demo` binary and `data_bin` files provide the machine-readabl
 JSONL producer used by Picoclaw's `local_voice` channel. Run it with
 `assets/whisper/` as its working directory so no source checkout path is needed.
 
-## Dependencies
+## C++ runtime dependencies
 
-The bundled C++ binary (used by Picoclaw) requires the board's `libnnsdk.so`
-and Debian 12 `libopencc1.1` with its dictionary dependencies:
+For WAV transcription and Picoclaw `local_voice`, `whisper_demo` requires
+access to `/dev/adla0`, a compatible `libnnsdk.so`, and `libopencc.so.1.1`.
+The binary links OpenCC at startup, including for English and raw output.
+On Ubuntu or Debian images that provide `libopencc1.1`, install the OpenCC
+library and dictionaries along with the ALSA tools for microphone capture.
 
 ```bash
-sudo apt-get install libopencc1.1
+sudo apt-get install alsa-utils libopencc1.1 libopencc-data
 ```
+
+From the installed `khadas-vim-5-npu` directory, verify device visibility and
+check that `ldd` reports a path for every library.
+
+```bash
+ls -l /dev/adla0
+ldd assets/whisper/bin/whisper_demo
+```
+
+If model initialization fails with `parse input mean/std failed` and
+`amlnn_init failed, ret=-5`, check the SDK version. On the tested VIM 5,
+NNSDK2 v1.1.0 (2026.09) rejected the bundled Whisper encoder, and NNSDK2
+v1.0.1 (2026.08) from the Amlogic ARM64 Linux SDK loaded both models and
+transcribed a WAV. To use a compatible `libnnsdk.so` for Whisper alone, point
+`LD_LIBRARY_PATH` at the directory containing that library in the
+[WAV verification command](#verify-c-wav-inference) below.
 
 Add `--chinese-script simplified` to C++ commands to convert decoded `zh`/`yue`
 text with OpenCC `t2s.json`; `--chinese-script raw` is the standalone CLI default.
@@ -41,6 +60,29 @@ Both text and JSONL, file and microphone input are supported. Vibe's voice
 configuration defaults to simplified. `--language zh` alone does not select a
 writing system. Conversion changes script only; it cannot fix homophones or
 other ASR mistakes. The Python example retains the model's raw output.
+
+### Verify C++ WAV inference
+
+From the installed `khadas-vim-5-npu` directory, run a short mono 16 kHz PCM
+WAV through the bundled models. A successful run emits a `transcription` JSON
+event.
+
+```bash
+cd assets/whisper
+./bin/whisper_demo \
+  --enc ./model/whisper_encoder_static_sim_w8a16.adla \
+  --dec ./model/whisper_decoder_static_sim_w8a16.adla \
+  --data-bin-dir ./data_bin \
+  --audio-file /path/to/audio.wav \
+  --language auto --output-format jsonl
+```
+
+For a compatible SDK in a separate directory, put
+`LD_LIBRARY_PATH="/path/to/sdk/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`
+on the same line immediately before `./bin/whisper_demo`. Use the actual SDK
+library directory on your board. This sets the library path for that command.
+
+## Python runtime dependencies
 
 Check the target environment rather than system Python:
 
@@ -58,8 +100,13 @@ AMLNNLite:
 conda run -n amlnnlite_py310 pip install librosa transformers
 ```
 
-The AMLNNLite wheel is platform-specific. Do not replace it with a generic PyPI
-package or run the NPU script with a different Python environment.
+Use the platform-specific AMLNNLite wheel from the Amlogic SDK and run the
+Python script in the environment where the wheel is installed.
+
+If the board already provides a Python 3.10 environment such as `amlnn_runtime`,
+use that environment after verifying all four imports. Substitute its name in
+the `conda run -n` commands and pass `--conda-env amlnn_runtime` to the status
+and command helpers. For a new environment, follow the [Python environment setup](../SKILL.md#python-environment).
 
 ## Status and generated commands
 
